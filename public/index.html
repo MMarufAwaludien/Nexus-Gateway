@@ -1,0 +1,1521 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>Nexus Gateway · OpenAI-compatible Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b8cff'/%3E%3Cpath d='M9 22V10l14 12V10' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #080a0f;
+    --bg-soft: #0b0e14;
+    --panel: #0d1118;
+    --panel-2: #11161f;
+    --panel-3: #0a0d13;
+    --line: #1c2330;
+    --line-soft: #161c27;
+    --text: #e7ebf3;
+    --text-dim: #a2adc0;
+    --muted: #77839a;
+    --accent: #5b8cff;
+    --accent-2: #8b5cf6;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --err: #f87171;
+    --radius: 14px;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    --sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 14.5px;
+    color: var(--text);
+    background: var(--bg);
+    background-image:
+      radial-gradient(900px 500px at 78% -10%, rgba(91, 140, 255, .13), transparent 60%),
+      radial-gradient(700px 420px at 5% 110%, rgba(139, 92, 246, .1), transparent 60%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  ::selection { background: rgba(91, 140, 255, .32); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #232c3b; border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: #2f3a4d; background-clip: content-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* ---------------- layout ---------------- */
+  .app { display: grid; grid-template-columns: 268px minmax(0, 1fr); height: 100vh; height: 100dvh; }
+
+  /* ---------------- sidebar ---------------- */
+  .sidebar {
+    display: flex; flex-direction: column; min-height: 0;
+    background: linear-gradient(180deg, rgba(17, 22, 31, .92), rgba(10, 13, 19, .96));
+    border-right: 1px solid var(--line-soft);
+    backdrop-filter: blur(20px);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 16px 14px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 9px; flex: none;
+    background: linear-gradient(140deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px;
+    box-shadow: 0 6px 18px -6px rgba(91, 140, 255, .7), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  .brand-name { font-weight: 650; letter-spacing: -.01em; font-size: 15px; display: flex; align-items: center; gap: 7px; }
+  .badge {
+    font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--text-dim); border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; background: var(--panel-3);
+  }
+
+  .side-pad { padding: 0 12px; }
+  .btn-new {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 10px 12px; margin-bottom: 14px; cursor: pointer;
+    color: var(--text); font-weight: 550; font-size: 13.5px; font-family: inherit;
+    background: linear-gradient(180deg, #151b26, #10151d);
+    border: 1px solid var(--line); border-radius: 10px;
+    transition: border-color .16s ease, background .16s ease, transform .16s ease;
+  }
+  .btn-new:hover { border-color: #2b374a; background: linear-gradient(180deg, #1a2130, #121824); }
+  .btn-new:active { transform: translateY(1px); }
+  .btn-new kbd { margin-left: auto; }
+
+  .side-label {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); padding: 2px 6px 8px;
+  }
+  .threads { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 10px; }
+  .thread {
+    position: relative; display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 9px; cursor: pointer; color: var(--text-dim);
+    font-size: 13px; line-height: 1.35; user-select: none;
+  }
+  .thread:hover { background: rgba(255, 255, 255, .04); color: var(--text); }
+  .thread.active { background: rgba(91, 140, 255, .1); color: var(--text); }
+  .thread.active::before {
+    content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 2px;
+    border-radius: 2px; background: linear-gradient(var(--accent), var(--accent-2));
+  }
+  .thread-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thread-del {
+    opacity: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
+    padding: 2px 4px; border-radius: 6px; font-size: 14px; line-height: 1;
+  }
+  .thread:hover .thread-del { opacity: 1; }
+  .thread-del:hover { background: rgba(248, 113, 113, .14); color: var(--err); }
+
+  .side-foot { border-top: 1px solid var(--line-soft); padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+  .conn { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; cursor: pointer; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; box-shadow: 0 0 0 3px rgba(255, 255, 255, .03); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, .14); }
+  .dot.warn { background: var(--warn); box-shadow: 0 0 0 3px rgba(251, 191, 36, .14); }
+  .dot.err { background: var(--err); box-shadow: 0 0 0 3px rgba(248, 113, 113, .14); }
+  .conn-text { min-width: 0; }
+  .conn-text strong { display: block; font-size: 12px; font-weight: 600; }
+  .conn-text small { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+
+  /* ---------------- main ---------------- */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+
+  .topbar {
+    display: flex; align-items: center; gap: 12px; padding: 0 20px; height: 58px; flex: none;
+    border-bottom: 1px solid var(--line-soft);
+    background: rgba(9, 12, 18, .72); backdrop-filter: blur(18px);
+  }
+  .icon-btn {
+    display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none;
+    border: 1px solid transparent; border-radius: 9px; background: none; color: var(--text-dim);
+    cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, .05); color: var(--text); border-color: var(--line-soft); }
+  .menu-btn { display: none; }
+
+  .crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); min-width: 0; flex: 1; }
+  .crumbs b { color: var(--text); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+  .crumbs .sep { color: #39445a; }
+
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+
+  .model-box { position: relative; display: flex; align-items: center; }
+  .model-box select {
+    appearance: none; -webkit-appearance: none;
+    padding: 7px 30px 7px 11px; max-width: 220px;
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+    background: var(--panel-3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2377839a' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border: 1px solid var(--line); border-radius: 9px; cursor: pointer;
+    text-overflow: ellipsis;
+  }
+  .model-box select:hover { border-color: #2b374a; }
+  .model-box select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91, 140, 255, .16); }
+
+  .status {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--panel-3);
+    font-size: 11.5px; font-weight: 550; color: var(--text-dim); white-space: nowrap;
+  }
+
+  /* ---------------- chat ---------------- */
+  .chat { flex: 1; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
+  .chat-inner { max-width: 820px; margin: 0 auto; padding: 30px 24px 20px; }
+
+  .empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 9vh 0 0; }
+  .empty-mark {
+    width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center;
+    background: linear-gradient(140deg, rgba(91, 140, 255, .22), rgba(139, 92, 246, .18));
+    border: 1px solid rgba(91, 140, 255, .3); color: #cfd9ff;
+    box-shadow: 0 18px 40px -20px rgba(91, 140, 255, .65); margin-bottom: 18px;
+  }
+  .empty h1 { margin: 0 0 8px; font-size: 23px; letter-spacing: -.02em; font-weight: 650; }
+  .empty p { margin: 0 0 28px; color: var(--muted); font-size: 13.5px; max-width: 430px; line-height: 1.6; }
+  .suggests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 620px; }
+  .suggest {
+    text-align: left; padding: 12px 14px; cursor: pointer; font-family: inherit; font-size: 12.8px;
+    color: var(--text-dim); background: rgba(255, 255, 255, .022); border: 1px solid var(--line);
+    border-radius: 11px; line-height: 1.45; transition: border-color .15s, background .15s, transform .15s, color .15s;
+  }
+  .suggest:hover { border-color: #2c384c; background: rgba(255, 255, 255, .045); color: var(--text); transform: translateY(-1px); }
+  .suggest b { display: block; color: var(--text); font-weight: 600; margin-bottom: 3px; font-size: 12.8px; }
+
+  .msg { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; padding: 16px 0; }
+  .msg + .msg { border-top: 1px solid rgba(255, 255, 255, .035); }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; letter-spacing: .02em; flex: none; margin-top: 2px;
+  }
+  .avatar.user { background: linear-gradient(145deg, #2b3a55, #1d2637); color: #b9c8e4; border: 1px solid #2e3d57; }
+  .avatar.assistant { background: linear-gradient(145deg, rgba(91, 140, 255, .2), rgba(139, 92, 246, .16)); color: #c8d5ff; border: 1px solid rgba(91, 140, 255, .28); }
+
+  .msg-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 5px; }
+  .msg-role { font-size: 12.5px; font-weight: 620; letter-spacing: .01em; }
+  .msg-time { font-size: 10.5px; color: #5d6a80; }
+  .msg-badge { font-size: 10px; font-family: var(--mono); color: var(--muted); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; }
+
+  .prose { font-size: 14.4px; line-height: 1.7; color: #dfe5ef; overflow-wrap: anywhere; }
+  .prose > :first-child { margin-top: 0; }
+  .prose > :last-child { margin-bottom: 0; }
+  .prose p { margin: 0 0 11px; }
+  .prose h1, .prose h2, .prose h3, .prose h4 { margin: 20px 0 9px; line-height: 1.3; letter-spacing: -.01em; font-weight: 650; }
+  .prose h1 { font-size: 20px; } .prose h2 { font-size: 17.5px; } .prose h3 { font-size: 15.5px; } .prose h4 { font-size: 14.5px; }
+  .prose ul, .prose ol { margin: 0 0 11px; padding-left: 22px; }
+  .prose li { margin: 3px 0; }
+  .prose li::marker { color: var(--muted); }
+  .prose blockquote { margin: 0 0 11px; padding: 8px 13px; border-left: 2px solid rgba(91, 140, 255, .5); background: rgba(91, 140, 255, .06); border-radius: 0 8px 8px 0; color: var(--text-dim); }
+  .prose hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+  .prose a { color: #8fb0ff; text-decoration: none; border-bottom: 1px solid rgba(143, 176, 255, .35); }
+  .prose a:hover { border-bottom-color: #8fb0ff; }
+  .prose code { font-family: var(--mono); font-size: .87em; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .07); padding: 1.5px 5px; border-radius: 5px; color: #e4eaf7; }
+  .prose table { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 13.2px; }
+  .prose th, .prose td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+  .prose th { background: rgba(255, 255, 255, .04); font-weight: 600; }
+  .prose strong { color: #fff; font-weight: 620; }
+
+  .code { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #070a10; }
+  .code-head { display: flex; align-items: center; justify-content: space-between; padding: 5px 11px; background: rgba(255, 255, 255, .028); border-bottom: 1px solid var(--line-soft); }
+  .code-head span { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .code-head button { border: 0; background: none; color: var(--muted); font-family: inherit; font-size: 11px; cursor: pointer; padding: 2px 6px; border-radius: 5px; }
+  .code-head button:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
+  .code pre { margin: 0; padding: 12px 14px; overflow-x: auto; }
+  .code pre code { background: none; border: 0; padding: 0; font-size: 12.6px; line-height: 1.65; color: #d5deed; white-space: pre; }
+
+  .caret { display: inline-block; width: 7px; height: 15px; margin-left: 2px; vertical-align: -2px; background: var(--accent); border-radius: 1.5px; animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .bubble-error { border: 1px solid rgba(248, 113, 113, .35); background: rgba(248, 113, 113, .07); border-radius: 10px; padding: 11px 13px; font-size: 13px; color: #fecaca; line-height: 1.55; }
+  .bubble-error strong { display: block; color: #fca5a5; margin-bottom: 3px; font-size: 12.5px; }
+  .bubble-error button { margin-top: 8px; }
+
+  .msg-foot { display: flex; align-items: center; gap: 10px; margin-top: 7px; font-size: 10.8px; color: #5d6a80; font-family: var(--mono); }
+  .msg-foot .mini { border: 0; background: none; color: #5d6a80; cursor: pointer; padding: 2px 4px; border-radius: 5px; font-family: var(--mono); font-size: 10.8px; }
+  .msg-foot .mini:hover { color: var(--text-dim); background: rgba(255, 255, 255, .05); }
+
+  /* ---------------- composer ---------------- */
+  .attach-strip { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px 10px 0; }
+  .attach-strip[hidden] { display: none; }
+  .attach-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 4px 7px 4px 5px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--panel-3); font-size: 11px;
+    color: var(--text-dim); font-family: var(--mono); }
+  .attach-chip img { width: 24px; height: 24px; object-fit: cover; border-radius: 4px; display: block; }
+  .attach-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .attach-chip button { border: 0; background: none; color: #6b7688; cursor: pointer; font-size: 13px; line-height: 1; padding: 0; }
+  .attach-chip button:hover { color: #fca5a5; }
+  .attach-note { font-size: 11.5px; color: #fca5a5; font-family: var(--mono); padding: 6px 12px 0; }
+  .attach { width: 31px; height: 31px; padding: 0; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--panel-3); color: var(--text-dim); font-size: 15px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; }
+  .attach:hover { border-color: #3a4658; color: var(--text); }
+  .attach.has { border-color: rgba(91, 140, 255, .55); color: #b9c8e6; }
+  .msg-attach { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .msg-attach img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+  .composer-wrap { flex: none; padding: 8px 24px 16px; background: linear-gradient(180deg, rgba(8, 10, 15, 0), rgba(8, 10, 15, .92) 34%, var(--bg) 70%); }
+  .composer-inner { max-width: 820px; margin: 0 auto; }
+  .composer {
+    border: 1px solid var(--line); border-radius: var(--radius); background: rgba(16, 20, 28, .92);
+    box-shadow: 0 18px 44px -22px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .04);
+    transition: border-color .16s, box-shadow .16s;
+  }
+  .composer:focus-within { border-color: rgba(91, 140, 255, .55); box-shadow: 0 18px 44px -22px rgba(0, 0, 0, .9), 0 0 0 3px rgba(91, 140, 255, .12); }
+  .composer textarea {
+    display: block; width: 100%; resize: none; border: 0; outline: none; background: transparent;
+    color: var(--text); font-family: inherit; font-size: 14.2px; line-height: 1.6;
+    padding: 14px 16px 4px; max-height: 210px; min-height: 52px;
+  }
+  .composer textarea::placeholder { color: #5f6b81; }
+  .composer-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px 10px 14px; }
+  .hint { font-size: 10.8px; color: #58657b; flex: 1; display: flex; gap: 9px; flex-wrap: wrap; }
+  .composer-actions { display: flex; align-items: center; gap: 8px; }
+  .send {
+    width: 34px; height: 34px; border-radius: 9px; border: 0; cursor: pointer; display: grid; place-items: center;
+    background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: #fff;
+    box-shadow: 0 8px 20px -8px rgba(91, 140, 255, .8); transition: filter .15s, transform .15s;
+  }
+  .send:hover:not(:disabled) { filter: brightness(1.1); }
+  .send:active:not(:disabled) { transform: scale(.95); }
+  .send:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
+  .stop { display: none; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-3); color: var(--text-dim); font-family: inherit; font-size: 12px; cursor: pointer; }
+  .stop:hover { border-color: #3a4658; color: var(--text); }
+  .stop.on { display: inline-flex; align-items: center; gap: 6px; }
+  .disclaimer { text-align: center; font-size: 10.6px; color: #4e5a6e; padding-top: 9px; }
+
+  /* ---------------- buttons / inputs ---------------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 8px 14px; border-radius: 9px; font-family: inherit; font-size: 12.8px; font-weight: 550;
+    border: 1px solid var(--line); background: var(--panel-3); color: var(--text-dim); cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  .btn:hover { border-color: #2f3b4f; color: var(--text); background: #141a24; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(140deg, var(--accent), #6f6bff); border-color: transparent; color: #fff; box-shadow: 0 8px 22px -10px rgba(91, 140, 255, .9); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.small { padding: 5px 10px; font-size: 11.6px; border-radius: 7px; }
+  .btn.danger-ghost { color: #f0a8a8; }
+  .btn.danger-ghost:hover { border-color: rgba(248, 113, 113, .4); background: rgba(248, 113, 113, .08); color: #fecaca; }
+
+  .field { margin-bottom: 16px; }
+  .field > label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 580; color: var(--text-dim); margin-bottom: 7px; }
+  .field > label .opt { font-size: 10.6px; font-weight: 400; color: var(--muted); }
+  .field .help { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .input, select.input, textarea.input {
+    width: 100%; padding: 9px 11px; font-family: inherit; font-size: 13px; color: var(--text);
+    background: var(--panel-3); border: 1px solid var(--line); border-radius: 9px; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .input.mono { font-family: var(--mono); font-size: 12.2px; }
+  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91, 140, 255, .14); }
+  textarea.input { resize: vertical; min-height: 74px; line-height: 1.55; }
+  .input-row { display: flex; gap: 8px; }
+  .input-row .input { flex: 1; }
+  .pw-wrap { position: relative; }
+  .pw-wrap .input { padding-right: 40px; }
+  .pw-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+  .chip {
+    padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-3);
+    color: var(--muted); font-family: inherit; font-size: 11.4px; cursor: pointer; transition: all .15s;
+  }
+  .chip:hover { color: var(--text); border-color: #2f3b4f; }
+  .chip.on { color: #cfd9ff; border-color: rgba(91, 140, 255, .5); background: rgba(91, 140, 255, .12); }
+
+  .modal { border: 0; padding: 0; background: transparent; color: var(--text); max-width: min(600px, 94vw); width: 100%; }
+  .modal::backdrop { background: rgba(4, 6, 10, .7); backdrop-filter: blur(6px); }
+  .modal-card {
+    background: linear-gradient(180deg, #121722, #0d1119);
+    border: 1px solid #232c3a; border-radius: 16px;
+    box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .95);
+    max-height: 88vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 14px; border-bottom: 1px solid var(--line-soft); }
+  .modal-head h2 { margin: 0 0 3px; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .modal-head p { margin: 0; font-size: 11.8px; color: var(--muted); line-height: 1.5; }
+  .modal-head .icon-btn { margin-left: auto; }
+  .modal-body { padding: 18px 22px; overflow-y: auto; }
+  .modal-foot { display: flex; align-items: center; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--line-soft); background: rgba(0, 0, 0, .18); }
+  .modal-foot .spacer { flex: 1; }
+  .section-title { font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 4px 0 12px; }
+  .section-title:not(:first-child) { margin-top: 24px; }
+
+  .endpoint {
+    display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 9px;
+    border: 1px dashed #2a3547; background: rgba(91, 140, 255, .05);
+    font-family: var(--mono); font-size: 11.8px; color: #b9c8e6; overflow: hidden;
+  }
+  .endpoint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .test-result { font-size: 11.8px; margin-top: 8px; line-height: 1.5; min-height: 16px; }
+  .test-result.ok { color: var(--ok); }
+  .test-result.err { color: #fca5a5; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 14px);
+    background: #171f2c; border: 1px solid #2c384c; color: var(--text);
+    padding: 9px 15px; border-radius: 10px; font-size: 12.4px; z-index: 60;
+    box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .8); opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .row-hint { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .kbd, kbd {
+    font-family: var(--mono); font-size: 10px; padding: 1.5px 5px; border-radius: 4px;
+    border: 1px solid var(--line); background: #0b0f16; color: var(--muted);
+  }
+
+  .scrim { display: none; }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .sidebar {
+      position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 40;
+      transform: translateX(-102%); transition: transform .22s ease;
+      box-shadow: 30px 0 60px -30px rgba(0, 0, 0, .9);
+    }
+    .sidebar.open { transform: none; }
+    .scrim { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 35; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .scrim.on { opacity: 1; pointer-events: auto; }
+    .menu-btn { display: inline-grid; }
+    .chat-inner, .composer-wrap { padding-left: 14px; padding-right: 14px; }
+    .crumbs .sep, .crumbs span:first-child { display: none; }
+    .suggests { grid-template-columns: minmax(0, 1fr); }
+    .model-box select { max-width: 130px; }
+    .status span { display: none; }
+    .status { padding: 6px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="scrim" id="scrim"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">N</div>
+      <div class="brand-name">Nexus <span class="badge">Gateway</span></div>
+    </div>
+    <div class="side-pad">
+      <button class="btn-new" id="new-chat">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        New chat <kbd>⌘K</kbd>
+      </button>
+    </div>
+    <div class="side-pad side-label">Recent</div>
+    <div class="threads" id="threads"></div>
+    <div class="side-foot">
+      <div class="conn" id="conn-btn" title="Connection status">
+        <span class="dot" id="conn-dot"></span>
+        <div class="conn-text">
+          <strong id="conn-title">Checking…</strong>
+          <small id="conn-sub">—</small>
+        </div>
+      </div>
+      <a class="icon-btn" id="eval-btn" href="/eval.html" target="_blank" rel="noopener" title="Eval batch — uji banyak prompt sekaligus" style="text-decoration:none">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      </a>
+      <button class="icon-btn" id="settings-btn-2" title="Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.3 9v.1a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1.03z"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" title="Menu">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="crumbs">
+        <span>Playground</span><span class="sep">/</span><b id="thread-title">New chat</b>
+      </div>
+      <div class="top-actions">
+        <div class="model-box">
+          <select id="model-select" aria-label="Model"><option>—</option></select>
+        </div>
+        <div class="status" id="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Checking</span></div>
+        <button class="icon-btn" id="settings-btn" title="Settings (conn, key, model)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.3 9v.1a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1.03z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="chat" id="chat"><div class="chat-inner" id="chat-inner"></div></section>
+
+    <footer class="composer-wrap">
+      <div class="composer-inner">
+        <div class="composer">
+          <div class="attach-strip" id="attach-strip" hidden></div>
+          <textarea id="input" rows="1" placeholder="Message the model…  ( / untuk fokus )" autocomplete="off" spellcheck="false"></textarea>
+          <div class="composer-bar">
+            <div class="hint"><span><kbd>Enter</kbd> send</span><span><kbd>Shift</kbd>+<kbd>Enter</kbd> newline</span></div>
+            <div class="composer-actions">
+              <button class="attach" id="attach-btn" type="button" title="Lampirkan gambar atau dokumen">+</button>
+              <input type="file" id="file-input" multiple hidden
+                accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json">
+              <button class="stop" id="stop-btn" title="Stop generating">■ Stop</button>
+              <button class="send" id="send-btn" title="Send (Enter)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="disclaimer">Model berjalan di upstream OpenAI-compatible pilihanmu · respons bisa tidak akurat</div>
+      </div>
+    </footer>
+  </main>
+</div>
+
+<dialog class="modal" id="settings">
+  <form class="modal-card" id="settings-form" method="dialog">
+    <div class="modal-head">
+      <div>
+        <h2>Connection &amp; defaults</h2>
+        <p>Hubungkan ke XRouter atau provider OpenAI-compatible apa pun.</p>
+      </div>
+      <button class="icon-btn" type="button" id="close-settings" title="Close">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="section-title">Upstream</div>
+
+      <div class="presets" id="presets">
+        <button type="button" class="chip" data-url="https://9router-production-eb35.up.railway.app/v1">9Router</button>
+        <button type="button" class="chip" data-url="https://api.openai.com/v1">OpenAI</button>
+        <button type="button" class="chip" data-url="https://openrouter.ai/api/v1">OpenRouter</button>
+        <button type="button" class="chip" data-url="https://api.deepseek.com/v1">DeepSeek</button>
+        <button type="button" class="chip" data-url="https://api.groq.com/openai/v1">Groq</button>
+        <button type="button" class="chip" data-url="http://127.0.0.1:11434/v1">Ollama</button>
+        <button type="button" class="chip" data-url="http://127.0.0.1:1234/v1">LM Studio</button>
+      </div>
+
+      <div class="field">
+        <label for="set-base">Base URL <span class="opt">wajib, harus berakhir /v1</span></label>
+        <input class="input mono" id="set-base" placeholder="https://host-xrouter-anda.com/v1" autocomplete="off" />
+        <div class="help">Tempel base URL dari dashboard XRouter (mis. <code>https://xrouter.ai/v1</code>) atau endpoint proxy lain. Tanpa <code>/v1</code> pun otomatis ditambahkan.</div>
+      </div>
+
+      <div class="field">
+        <label for="set-key">API key <span class="opt" id="key-status"></span></label>
+        <div class="pw-wrap">
+          <input class="input mono" id="set-key" type="password" placeholder="sk-…" autocomplete="new-password" />
+          <button type="button" class="icon-btn pw-toggle" id="toggle-key" title="Show / hide">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="help">Disimpan di <code>config.json</code> server — tidak pernah dikirim balik ke browser. Kosongkan untuk mempertahankan key yang tersimpan.</div>
+      </div>
+
+      <div class="field">
+        <label for="set-model">Default model <span class="opt">dipakai bila request tanpa model</span></label>
+        <div class="input-row">
+          <input class="input mono" id="set-model" list="model-list" placeholder="gpt-4o-mini" autocomplete="off" />
+          <datalist id="model-list"></datalist>
+          <button type="button" class="btn" id="fetch-models">Fetch</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="set-system">System prompt <span class="opt">opsional</span></label>
+        <textarea class="input" id="set-system" placeholder="Kamu adalah asisten yang ringkas dan akurat…"></textarea>
+      </div>
+
+      <div class="section-title">Generation</div>
+      <div class="field">
+        <label>Temperature <span class="opt" id="temp-out">0.7</span></label>
+        <input type="range" id="set-temp" min="0" max="2" step="0.05" value="0.7" style="width:100%;accent-color:#5b8cff" />
+      </div>
+      <div class="field" style="margin-bottom:4px">
+        <label for="set-maxtok">Max tokens <span class="opt">0 = default provider</span></label>
+        <input class="input" id="set-maxtok" type="number" min="0" step="64" value="0" />
+      </div>
+
+      <div class="section-title">Gateway endpoint</div>
+      <div class="endpoint">
+        <span id="endpoint-url">http://127.0.0.1:8787/v1</span>
+        <button type="button" class="btn small" id="copy-endpoint">Copy</button>
+      </div>
+      <div class="help" style="margin-top:7px">Point client OpenAI apa pun (LangChain, Cursor, Open WebUI, SDK) ke endpoint ini dengan API key bebas bila <code>GATEWAY_API_KEY</code> tidak diset.</div>
+      <div class="test-result" id="test-result"></div>
+    </div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn" id="test-btn">Test connection</button>
+      <button type="button" class="btn danger-ghost" id="clear-btn">Reset</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn" id="cancel-settings">Cancel</button>
+      <button type="submit" class="btn primary" id="save-settings">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ============================== state ============================== */
+const LS_THREADS = 'nexus.threads.v1';
+const LS_ACTIVE = 'nexus.active.v1';
+
+const state = {
+  cfg: { baseUrl: '', model: '', temperature: 0.7, maxTokens: 0, systemPrompt: '', apiKeySet: false, apiKeyMasked: '' },
+  models: [],
+  threads: [],
+  activeId: null,
+  streaming: false,
+  controller: null,
+  modelCount: 0,
+};
+
+const $ = (sel) => document.querySelector(sel);
+const el = {
+  chat: $('#chat'), inner: $('#chat-inner'), threads: $('#threads'),
+  input: $('#input'), send: $('#send-btn'), stop: $('#stop-btn'),
+  model: $('#model-select'), title: $('#thread-title'),
+  statusText: $('#status-text'), statusDot: $('#status-dot'),
+  connDot: $('#conn-dot'), connTitle: $('#conn-title'), connSub: $('#conn-sub'),
+  dialog: $('#settings'), toast: $('#toast'),
+};
+
+/* ============================== utils ============================== */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function fmtTime(ts) {
+  try { return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }); }
+  catch { return ''; }
+}
+function toast(message) {
+  el.toast.textContent = message;
+  el.toast.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.toast.classList.remove('show'), 2000);
+}
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext !== false) {
+    navigator.clipboard.writeText(text).then(() => toast('Copied'), () => fallback());
+  } else fallback();
+  function fallback() {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Copied'); } catch { toast('Copy failed'); }
+    document.body.removeChild(ta);
+  }
+}
+
+/* ============================== markdown ============================== */
+function inlineMd(s) {
+  return s
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/(^|[\s(])_([^_\n]+)_/g, '$1<em>$2</em>')
+    .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+function renderMarkdown(src) {
+  const blocks = [];
+  let text = String(src == null ? '' : src);
+
+  text = text.replace(/```([\w+#.-]*)\r?\n?([\s\S]*?)```/g, (m, lang, code) => {
+    const i = blocks.push({
+      lang: (lang || 'code').trim() || 'code',
+      code: code.replace(/\r\n/g, '\n').replace(/\n$/, ''),
+    }) - 1;
+    return '\n\n\u0000CODE' + i + '\u0000\n\n';
+  });
+
+  text = esc(text);
+  const lines = text.split(/\r?\n/);
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    if (/^\u0000CODE\d+\u0000$/.test(line.trim())) { out.push(line.trim()); i++; continue; }
+    if (!line.trim()) { i++; continue; }
+
+    let m = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (m) {
+      const lvl = m[1].length;
+      out.push('<h' + lvl + '>' + inlineMd(m[2]) + '</h' + lvl + '>');
+      i++; continue;
+    }
+    if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+
+    if (/^\s*>\s?/.test(line)) {
+      const buf = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ''));
+      out.push('<blockquote>' + inlineMd(buf.join(' ')) + '</blockquote>');
+      continue;
+    }
+
+    if (/^\s*[-*+]\s+/.test(line) && !/^\s*[-*+]{3,}\s*$/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*+]\s+/, ''));
+      out.push('<ul>' + items.map((t) => '<li>' + inlineMd(t) + '</li>').join('') + '</ul>');
+      continue;
+    }
+
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*\d+[.)]\s+/, ''));
+      out.push('<ol>' + items.map((t) => '<li>' + inlineMd(t) + '</li>').join('') + '</ol>');
+      continue;
+    }
+
+    if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
+      const rows = [];
+      const sep = lines[i + 1];
+      if (/-{2,}/.test(sep)) {
+        const header = line.split('|').map((c) => c.trim()).filter((c, idx, arr) => !(c === '' && (idx === 0 || idx === arr.length - 1)));
+        i += 2;
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+          rows.push(lines[i].split('|').map((c) => c.trim()).filter((c, idx, arr) => !(c === '' && (idx === 0 || idx === arr.length - 1))));
+          i++;
+        }
+        let html = '<table><thead><tr>' + header.map((c) => '<th>' + inlineMd(c) + '</th>').join('') + '</tr></thead><tbody>';
+        html += rows.map((r) => '<tr>' + r.map((c) => '<td>' + inlineMd(c) + '</td>').join('') + '</tr>').join('');
+        out.push(html + '</tbody></table>');
+        continue;
+      }
+    }
+
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|\s*[-*+]\s+|\s*\d+[.)]\s+|\s*>\s?|\u0000CODE)/.test(lines[i])) {
+      para.push(lines[i++]);
+    }
+    if (!para.length) { i++; continue; }
+    out.push('<p>' + inlineMd(para.join(' ')) + '</p>');
+  }
+
+  let html = out.join('\n').replace(/\u0000CODE(\d+)\u0000/g, (m, idx) => {
+    const b = blocks[Number(idx)];
+    if (!b) return '';
+    return '<div class="code"><div class="code-head"><span>' + esc(b.lang) + '</span>' +
+      '<button type="button" data-copy-code="1">Copy</button></div><pre><code>' + esc(b.code) + '</code></pre></div>';
+  });
+
+  return html || '<p></p>';
+}
+
+/* ============================== storage ============================== */
+function loadThreads() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_THREADS) || '[]');
+    state.threads = Array.isArray(raw) ? raw : [];
+  } catch { state.threads = []; }
+  state.activeId = localStorage.getItem(LS_ACTIVE) || null;
+  if (!state.threads.length) createThread(true);
+  if (!state.threads.some((t) => t.id === state.activeId)) state.activeId = state.threads[0].id;
+}
+function persist() {
+  try {
+    localStorage.setItem(LS_THREADS, JSON.stringify(stripForStorage(state.threads.slice(0, 40))));
+    localStorage.setItem(LS_ACTIVE, state.activeId || '');
+  } catch { /* quota */ }
+}
+function createThread(silent) {
+  const t = { id: uid(), title: 'New chat', createdAt: Date.now(), messages: [] };
+  state.threads.unshift(t);
+  state.activeId = t.id;
+  if (!silent) { persist(); renderThreads(); renderChat(); el.input.focus(); }
+  return t;
+}
+function activeThread() { return state.threads.find((t) => t.id === state.activeId); }
+
+/* ============================== API ============================== */
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+    const error = new Error(message);
+    error.status = res.status;
+    error.code = data && data.error && data.error.code;
+    throw error;
+  }
+  return data;
+}
+
+/* ============================== render ============================== */
+function renderThreads() {
+  el.threads.innerHTML = state.threads.map((t) => (
+    '<div class="thread' + (t.id === state.activeId ? ' active' : '') + '" data-id="' + t.id + '" role="button" tabindex="0">' +
+      '<span class="thread-title">' + esc(t.title) + '</span>' +
+      '<button class="thread-del" data-del="' + t.id + '" title="Delete">✕</button>' +
+    '</div>'
+  )).join('');
+}
+
+function renderChat() {
+  const t = activeThread();
+  el.title.textContent = t ? t.title : 'New chat';
+  if (!t || !t.messages.length) {
+    el.inner.innerHTML = emptyState();
+    return;
+  }
+  el.inner.innerHTML = t.messages.map((m, idx) => messageHTML(m, idx, t.messages.length - 1)).join('');
+  scrollBottom();
+}
+
+function emptyState() {
+  const model = state.cfg.model || 'belum dipilih';
+  const configured = state.cfg.apiKeySet && state.cfg.baseUrl;
+  const banner = configured ? '' :
+    '<div class="bubble-error" style="max-width:620px;margin:0 0 22px;text-align:left">' +
+      '<strong>Belum terhubung ke upstream</strong>' +
+      'Isi Base URL + API key XRouter (atau provider OpenAI-compatible lain) untuk mulai.' +
+      '<div style="margin-top:9px"><button class="btn primary small" data-open-settings="1">Open settings</button></div>' +
+    '</div>';
+  return '<div class="empty">' +
+    '<div class="empty-mark">' +
+      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>' +
+    '</div>' +
+    '<h1>Ada yang bisa dibantu?</h1>' +
+    '<p>Model aktif: <span style="font-family:var(--mono);color:#b9c8e6">' + esc(model) + '</span> · endpoint <span style="font-family:var(--mono);color:#b9c8e6">/v1</span> siap dipakai client lain.</p>' +
+    banner +
+    '<div class="suggests">' +
+      suggestCard('Rangkum dokumen', 'Ringkas teks panjang jadi 5 poin + rekomendasi tindakan.') +
+      suggestCard('Tulis kode', 'Buat REST API Express + validasi Zod untuk CRUD produk.') +
+      suggestCard('Debug error', 'Jelaskan penyebab error CORS ini dan cara memperbaikinya.') +
+      suggestCard('SQL', 'Query top 10 pelanggan berdasarkan total belanja 90 hari terakhir.') +
+    '</div>' +
+  '</div>';
+}
+function suggestCard(title, text) {
+  return '<button class="suggest" data-fill="' + esc(text) + '"><b>' + esc(title) + '</b>' + esc(text) + '</button>';
+}
+
+function messageHTML(m, idx, lastIdx) {
+  const isUser = m.role === 'user';
+  const shown = isUser ? (m.display || m.content || '') : m.content;
+  const thumbs = isUser && m.images && m.images.length
+    ? '<div class="msg-attach">' + m.images.map((u) => '<img src="' + u + '" alt="lampiran">').join('') + '</div>'
+    : '';
+  const body = isUser
+    ? '<div class="prose"><p>' + esc(shown).replace(/\n/g, '<br>') + '</p></div>' + thumbs
+    : '<div class="prose" data-prose="' + idx + '">' +
+        (m.content ? renderMarkdown(m.content) : '<span class="caret"></span>') +
+      '</div>';
+
+  let foot = '';
+  if (!isUser) {
+    const meta = m.meta || {};
+    const bits = [];
+    if (meta.ms) bits.push((meta.ms / 1000).toFixed(meta.ms < 10000 ? 1 : 0) + 's');
+    if (meta.usage && (meta.usage.completion_tokens || meta.usage.total_tokens)) {
+      bits.push((meta.usage.completion_tokens || 0) + ' out / ' + (meta.usage.prompt_tokens || 0) + ' in tok');
+    }
+    if (meta.model) bits.push(meta.model);
+    if (bits.length) foot = '<div class="msg-foot"><span>' + esc(bits.join(' · ')) + '</span><button class="mini" data-copy-msg="' + idx + '">Copy</button></div>';
+  }
+
+  return '<div class="msg" data-idx="' + idx + '">' +
+    '<div class="avatar ' + (isUser ? 'user' : 'assistant') + '">' + (isUser ? 'YOU' : 'AI') + '</div>' +
+    '<div class="msg-body">' +
+      '<div class="msg-head"><span class="msg-role">' + (isUser ? 'You' : 'Assistant') + '</span>' +
+        '<span class="msg-time">' + fmtTime(m.ts || Date.now()) + '</span></div>' +
+      body + foot +
+    '</div>' +
+  '</div>';
+}
+
+function scrollBottom(force) {
+  if (force) { el.chat.scrollTop = el.chat.scrollHeight; return; }
+  const near = el.chat.scrollHeight - el.chat.scrollTop - el.chat.clientHeight < 220;
+  if (near) el.chat.scrollTop = el.chat.scrollHeight;
+}
+
+/* ============================== streaming ============================== */
+async function streamChat(payload, onDelta, onUsage) {
+  const controller = new AbortController();
+  state.controller = controller;
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: controller.signal,
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
+    err.status = res.status;
+    err.code = data && data.error && data.error.code;
+    throw err;
+  }
+  if (!res.body) throw new Error('Browser tidak mendukung streaming response.');
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let idx;
+    while ((idx = buffer.indexOf('\n')) >= 0) {
+      const raw = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 1);
+      const line = raw.trim();
+      if (!line || line.startsWith(':') || !line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data) continue;
+      if (data === '[DONE]') return;
+      try {
+        const json = JSON.parse(data);
+        if (json.usage && onUsage) onUsage(json.usage);
+        const choice = json.choices && json.choices[0];
+        const delta = choice && choice.delta ? choice.delta : null;
+        const content = delta ? (delta.content || '') : '';
+        if (content) onDelta(content);
+      } catch { /* partial / keepalive */ }
+    }
+  }
+}
+
+function scheduleAssistantPaint(cb) {
+  let scheduled = false;
+  return function () {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(() => { scheduled = false; cb(); }, 55);
+  };
+}
+
+
+/* ================= lampiran: gambar + dokumen ================= */
+var attPending = [];
+var ATT_MAX = 4, ATT_MAXBYTES = 20 * 1024 * 1024, ATT_MAXCHARS = 12000;
+
+function attNote(msg) {
+  var strip = document.getElementById('attach-strip');
+  if (!strip) { console.warn('[lampiran]', msg); return; }
+  var old = document.getElementById('attach-note');
+  if (old) old.remove();
+  var n = document.createElement('div');
+  n.className = 'attach-note'; n.id = 'attach-note';
+  n.textContent = msg;
+  strip.parentNode.insertBefore(n, strip);
+  setTimeout(function () { if (n.parentNode) n.remove(); }, 5000);
+}
+
+function compressImage(file, maxSide, quality) {
+  return new Promise(function (resolve, reject) {
+    var img = new Image();
+    img.onload = function () {
+      var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = function () { reject(new Error('file gambar tidak terbaca')); };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function tryInflate(bytes) {
+  if (typeof DecompressionStream !== 'function') return null;
+  var fmts = ['deflate', 'deflate-raw', 'gzip'];
+  for (var i = 0; i < fmts.length; i++) {
+    try {
+      var st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(fmts[i]));
+      return new Uint8Array(await new Response(st).arrayBuffer());
+    } catch (e) { /* coba format berikutnya */ }
+  }
+  return null;
+}
+
+function findNextZipHeader(buf, from) {
+  for (var i = from; i < buf.length - 4; i++) {
+    if (buf[i] === 0x50 && buf[i+1] === 0x4b && buf[i+2] === 0x03 && buf[i+3] === 0x04) return i;
+  }
+  return buf.length;
+}
+
+async function docxToText(file) {
+  var buf = new Uint8Array(await file.arrayBuffer());
+  var dv = new DataView(buf.buffer, buf.byteOffset);
+  var i = 0;
+  while (i < buf.length - 4) {
+    if (buf[i] === 0x50 && buf[i+1] === 0x4b && buf[i+2] === 0x03 && buf[i+3] === 0x04) {
+      var method = dv.getUint16(i + 8, true);
+      var compSz = dv.getUint32(i + 18, true);
+      var nameLen = dv.getUint16(i + 26, true);
+      var extraLen = dv.getUint16(i + 28, true);
+      var name = new TextDecoder().decode(buf.subarray(i + 30, i + 30 + nameLen));
+      var start = i + 30 + nameLen + extraLen;
+      var end = compSz ? start + compSz : findNextZipHeader(buf, start);
+      if (name === 'word/document.xml') {
+        var raw = buf.subarray(start, end);
+        var out = method === 0 ? raw : await tryInflate(raw);
+        if (!out) throw new Error('DOCX rusak atau terenkripsi');
+        return cleanXml(new TextDecoder().decode(out));
+      }
+      i = end;
+    } else i++;
+  }
+  throw new Error('bukan DOCX yang valid');
+}
+
+function cleanXml(xml) {
+  return xml
+    .replace(/<w:tab[^>]*\/>/g, '\t')
+    .replace(/<\/w:p>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function pdfStrings(content) {
+  var out = [], m;
+  var lit = /\(((?:\\.|[^\\()])*)\)/g;
+  while ((m = lit.exec(content))) {
+    out.push(m[1].replace(/\\([nrtbf()\\])/g, function (_, c) {
+      return { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', '(': '(', ')': ')', '\\': '\\' }[c];
+    }));
+  }
+  var hex = /<([0-9A-Fa-f\s]{4,})>/g, h;
+  while ((h = hex.exec(content))) {
+    var v = h[1].replace(/\s+/g, ''), s2 = '';
+    for (var i = 0; i + 1 < v.length; i += 2) s2 += String.fromCharCode(parseInt(v.substr(i, 2), 16));
+    out.push(s2);
+  }
+  return out.join(' ');
+}
+
+async function inflateChunk(chunk) {
+  var out = await tryInflate(chunk);
+  for (var cut = 1; cut <= 3 && !out && chunk.length > cut; cut++) {
+    out = await tryInflate(chunk.subarray(0, chunk.length - cut));
+  }
+  return out;
+}
+
+async function pdfToText(file) {
+  var buf = new Uint8Array(await file.arrayBuffer());
+  var latin = new TextDecoder('latin1');
+  var raw = latin.decode(buf);
+  var pieces = [], m, re = /stream(\r\n|\n|\r)/g;
+  while ((m = re.exec(raw))) {
+    if (raw.substr(m.index - 3, 3) === 'end') continue;
+    var start = m.index + m[0].length;
+    var end = raw.indexOf('endstream', start);
+    if (end < 0) break;
+    var chunk = buf.subarray(start, end);
+    var inf = await inflateChunk(chunk);
+    var scope = inf ? latin.decode(inf) : latin.decode(chunk);
+    if (scope.indexOf('BT') >= 0 && scope.indexOf('ET') >= 0) pieces.push(pdfStrings(scope));
+    re.lastIndex = Math.max(end + 9, start);
+  }
+  return pieces.join('\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]*\n[ \t]*/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+async function fileToPart(file) {
+  if (file.size > ATT_MAXBYTES) throw new Error('file terlalu besar (maks 20 MB)');
+  var name = (file.name || '').toLowerCase();
+  if ((file.type || '').indexOf('image/') === 0) {
+    return { kind: 'image', name: file.name, dataUrl: await compressImage(file, 1568, 0.9) };
+  }
+  if (/\.(txt|md|csv|json|log)$/.test(name) || (file.type || '').indexOf('text/') === 0) {
+    return { kind: 'text', name: file.name, text: await file.text() };
+  }
+  if (name.slice(-5) === '.docx') return { kind: 'text', name: file.name, text: await docxToText(file) };
+  if (name.slice(-4) === '.pdf')  return { kind: 'text', name: file.name, text: await pdfToText(file) };
+  throw new Error('format belum didukung: ' + file.name);
+}
+
+function renderAttach() {
+  var strip = document.getElementById('attach-strip');
+  var btn = document.getElementById('attach-btn');
+  if (!strip) return;
+  strip.innerHTML = '';
+  strip.hidden = attPending.length === 0;
+  if (btn) btn.classList.toggle('has', attPending.length > 0);
+  attPending.forEach(function (p, i) {
+    var chip = document.createElement('div');
+    chip.className = 'attach-chip';
+    chip.title = p.name;
+    if (p.kind === 'image') {
+      var im = document.createElement('img');
+      im.src = p.dataUrl; im.alt = p.name;
+      chip.appendChild(im);
+    }
+    var lab = document.createElement('span');
+    lab.textContent = p.kind === 'image' ? p.name : p.name + (p.text ? ' · ' + p.text.length + ' char' : '');
+    chip.appendChild(lab);
+    var x = document.createElement('button');
+    x.type = 'button'; x.textContent = '×'; x.title = 'Hapus';
+    x.onclick = function () { attPending.splice(i, 1); renderAttach(); };
+    chip.appendChild(x);
+    strip.appendChild(chip);
+  });
+}
+
+function buildOutgoing(text) {
+  var textParts = [], images = [], labels = [];
+  attPending.forEach(function (p) {
+    if (p.kind === 'image') { images.push(p.dataUrl); labels.push('gambar'); return; }
+    var body = (p.text || '').trim();
+    labels.push(p.name);
+    if (body.length < 20) {
+      textParts.push('[Lampiran ' + p.name + ' tidak berisi teks terbaca - kemungkinan hasil scan.]');
+      return;
+    }
+    var clipped = body.length > ATT_MAXCHARS
+      ? body.slice(0, ATT_MAXCHARS) + '\n\n[... dipotong ' + (body.length - ATT_MAXCHARS) + ' karakter]'
+      : body;
+    textParts.push('--- Lampiran: ' + p.name + ' ---\n' + clipped + '\n--- akhir lampiran ---');
+  });
+  var composed = [text].filter(Boolean).concat(textParts).join('\n\n');
+  var display = text || (labels.length ? '[' + labels.join(', ') + ']' : '');
+  return { content: composed, display: display, images: images };
+}
+
+function payloadMessages(list) {
+  var lastWithImages = -1;
+  for (var i = list.length - 1; i >= 0; i--) {
+    if (list[i].role === 'user' && list[i].images && list[i].images.length) { lastWithImages = i; break; }
+  }
+  return list.map(function (m, i) {
+    if (m.role === 'user' && m.images && m.images.length && i === lastWithImages) {
+      var parts = [{ type: 'text', text: m.content || 'Jelaskan gambar ini.' }];
+      m.images.forEach(function (u) { parts.push({ type: 'image_url', image_url: { url: u } }); });
+      return { role: 'user', content: parts };
+    }
+    if (m.role === 'user' && m.images && m.images.length) {
+      return { role: 'user', content: (m.content || '') + '\n[gambar sebelumnya tidak dikirim ulang]' };
+    }
+    return { role: m.role, content: m.content };
+  });
+}
+
+function stripForStorage(list) {
+  return list.map(function (th) {
+    return Object.assign({}, th, {
+      messages: (th.messages || []).map(function (m) {
+        if (!m.images || !m.images.length) return m;
+        var c = Object.assign({}, m);
+        c.images = [];
+        c.content = (m.display || '[gambar]') + ' [lampiran gambar tidak disimpan]';
+        return c;
+      })
+    });
+  });
+}
+
+(function bindAttach() {
+  var btn = document.getElementById('attach-btn');
+  var input = document.getElementById('file-input');
+  if (!btn || !input) { console.warn('[lampiran] tombol/file input tidak ditemukan'); return; }
+  btn.addEventListener('click', function () { input.click(); });
+  input.addEventListener('change', async function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []);
+    for (var i = 0; i < files.length; i++) {
+      if (attPending.length >= ATT_MAX) { attNote('Maksimal ' + ATT_MAX + ' lampiran'); break; }
+      try {
+        attPending.push(await fileToPart(files[i]));
+        renderAttach();
+      } catch (err) {
+        attNote(err.message || 'Gagal membaca file');
+      }
+    }
+    e.target.value = '';
+  });
+})();
+
+window.__attach = { list: function () { return attPending; }, pdfToText: pdfToText, docxToText: docxToText };
+
+async function send() {
+  if (state.streaming) return;
+  const text = el.input.value.trim();
+  if (!text && !attPending.length) return;
+
+  const thread = activeThread();
+  if (!thread) return;
+
+  const outgoing = buildOutgoing(text);
+  const titleSrc = text || outgoing.display;
+
+  if (!thread.messages.length) {
+    thread.title = titleSrc.replace(/\s+/g, ' ').slice(0, 46) + (titleSrc.length > 46 ? '…' : '');
+    el.title.textContent = thread.title;
+  }
+
+  thread.messages.push({ role: 'user', content: outgoing.content, display: outgoing.display, images: outgoing.images, ts: Date.now() });
+  attPending = [];
+  renderAttach();
+  const assistant = { role: 'assistant', content: '', ts: Date.now(), meta: { model: state.cfg.model || null } };
+  thread.messages.push(assistant);
+
+  el.input.value = '';
+  el.input.style.height = 'auto';
+  renderThreads();
+  renderChat();
+  scrollBottom(true);
+
+  state.streaming = true;
+  el.stop.classList.add('on');
+  el.send.disabled = true;
+
+  const startedAt = performance.now();
+  const paint = scheduleAssistantPaint(() => {
+    const threadNow = activeThread();
+    if (!threadNow) return;
+    const idx = threadNow.messages.indexOf(assistant);
+    const node = el.inner.querySelector('[data-prose="' + idx + '"]');
+    if (node) node.innerHTML = renderMarkdown(assistant.content) + '<span class="caret"></span>';
+    scrollBottom();
+  });
+
+  try {
+    if (!state.cfg.apiKeySet) throw Object.assign(new Error('Upstream belum dikonfigurasi. Buka Settings untuk mengisi Base URL dan API key.'), { code: 'upstream_not_configured' });
+
+    await streamChat({
+      messages: payloadMessages(thread.messages.slice(0, -1)),
+      model: state.cfg.model || undefined,
+      temperature: Number(state.cfg.temperature ?? 0.7),
+      max_tokens: Number(state.cfg.maxTokens) > 0 ? Number(state.cfg.maxTokens) : undefined,
+      stream: true,
+    }, (delta) => {
+      assistant.content += delta;
+      paint();
+    }, (usage) => { assistant.meta.usage = usage; });
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      if (!assistant.content) assistant.content = '_Generation stopped._';
+    } else {
+      assistant.content = '';
+      assistant.meta.error = error.message;
+      const threadNow = activeThread();
+      const idx = threadNow ? threadNow.messages.indexOf(assistant) : -1;
+      const node = el.inner.querySelector('[data-prose="' + idx + '"]');
+      if (node) {
+        node.innerHTML = '<div class="bubble-error"><strong>' + esc(error.code === 'upstream_not_configured' ? 'Upstream belum dikonfigurasi' : 'Request gagal') + '</strong>' +
+          esc(error.message) +
+          (error.code === 'upstream_not_configured' || error.status === 401 || error.status === 503
+            ? '<div><button class="btn primary small" data-open-settings="1">Open settings</button></div>' : '') +
+          '</div>';
+      }
+      state.cfg.apiKeySet = error.code === 'upstream_not_configured' ? false : state.cfg.apiKeySet;
+    }
+  } finally {
+    state.streaming = false;
+    state.controller = null;
+    el.stop.classList.remove('on');
+    el.send.disabled = false;
+
+    assistant.meta.ms = Math.round(performance.now() - startedAt);
+    thread.messages[thread.messages.length - 1] = assistant;
+    persist();
+    renderChat();
+    updateStatus();
+    el.input.focus();
+  }
+}
+
+/* ============================== status / config ============================== */
+async function refreshConfig() {
+  const cfg = await api('/api/config');
+  state.cfg = cfg;
+  const endpoint = (location.origin || '') + '/v1';
+  $('#endpoint-url').textContent = endpoint;
+  return cfg;
+}
+
+async function refreshModels() {
+  try {
+    const data = await api('/api/models');
+    state.models = data.models || [];
+    state.modelCount = state.models.length;
+    const select = el.model;
+    const current = state.cfg.model || '';
+    const options = state.models.slice();
+    if (current && !options.includes(current)) options.unshift(current);
+    if (!options.length) options.push(current || '—');
+    select.innerHTML = options.map((id) => '<option value="' + esc(id) + '"' + (id === current ? ' selected' : '') + '>' + esc(id) + '</option>').join('');
+    $('#model-list').innerHTML = state.models.map((id) => '<option value="' + esc(id) + '"></option>').join('');
+  } catch { /* ignore */ }
+}
+
+function updateStatus() {
+  const cfg = state.cfg;
+  const configured = Boolean(cfg.baseUrl && cfg.apiKeySet);
+  const dotClass = configured ? 'ok' : 'warn';
+  el.statusDot.className = 'dot ' + dotClass;
+  el.connDot.className = 'dot ' + dotClass;
+  el.statusText.textContent = configured ? 'Connected' : 'Setup needed';
+  el.connTitle.textContent = configured ? 'Upstream connected' : 'Not configured';
+  let host = '—';
+  try { host = cfg.baseUrl ? new URL(cfg.baseUrl).host : '—'; } catch { host = cfg.baseUrl || '—'; }
+  el.connSub.textContent = host + (state.modelCount ? ' · ' + state.modelCount + ' models' : '');
+  el.connSub.title = cfg.baseUrl || '';
+}
+
+function applyConfigToForm() {
+  const cfg = state.cfg;
+  $('#set-base').value = cfg.baseUrl || '';
+  $('#set-key').value = '';
+  $('#set-key').placeholder = cfg.apiKeySet ? (cfg.apiKeyMasked || '•••• tersimpan') : 'sk-…';
+  $('#key-status').textContent = cfg.apiKeySet ? 'tersimpan — isi hanya untuk mengganti' : 'belum ada';
+  $('#set-model').value = cfg.model || '';
+  $('#set-system').value = cfg.systemPrompt || '';
+  $('#set-temp').value = cfg.temperature ?? 0.7;
+  $('#temp-out').textContent = Number(cfg.temperature ?? 0.7).toFixed(2).replace(/0$/, '');
+  $('#set-maxtok').value = cfg.maxTokens || 0;
+  document.querySelectorAll('#presets .chip').forEach((chip) => {
+    chip.classList.toggle('on', chip.dataset.url === cfg.baseUrl);
+  });
+  $('#test-result').textContent = '';
+  $('#test-result').className = 'test-result';
+}
+
+async function loadAll() {
+  loadThreads();
+  try { await refreshConfig(); } catch { /* keep defaults */ }
+  updateStatus();
+  await refreshModels();
+  updateStatus();
+  renderThreads();
+  renderChat();
+  applyConfigToForm();
+}
+
+/* ============================== events ============================== */
+el.send.addEventListener('click', send);
+el.input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+});
+el.input.addEventListener('input', () => {
+  el.input.style.height = 'auto';
+  el.input.style.height = Math.min(el.input.scrollHeight, 210) + 'px';
+});
+el.stop.addEventListener('click', () => { if (state.controller) state.controller.abort(); });
+
+$('#new-chat').addEventListener('click', () => { if (!state.streaming) createThread(false); closeSidebar(); });
+$('#menu-btn').addEventListener('click', () => {
+  $('#sidebar').classList.add('open');
+  $('#scrim').classList.add('on');
+});
+$('#scrim').addEventListener('click', closeSidebar);
+function closeSidebar() { $('#sidebar').classList.remove('open'); $('#scrim').classList.remove('on'); }
+
+el.threads.addEventListener('click', (e) => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    const id = del.dataset.del;
+    state.threads = state.threads.filter((t) => t.id !== id);
+    if (state.activeId === id) {
+      if (state.threads.length) state.activeId = state.threads[0].id;
+      else createThread(true);
+    }
+    persist(); renderThreads(); renderChat();
+    return;
+  }
+  const item = e.target.closest('[data-id]');
+  if (!item || state.streaming) return;
+  state.activeId = item.dataset.id;
+  persist(); renderThreads(); renderChat(); closeSidebar();
+});
+
+el.inner.addEventListener('click', (e) => {
+  const copyBtn = e.target.closest('[data-copy-code]');
+  if (copyBtn) {
+    const code = copyBtn.closest('.code').querySelector('code');
+    if (code) copyText(code.textContent);
+    return;
+  }
+  const copyMsg = e.target.closest('[data-copy-msg]');
+  if (copyMsg) {
+    const t = activeThread();
+    const m = t && t.messages[Number(copyMsg.dataset.copyMsg)];
+    if (m) copyText(m.content);
+    return;
+  }
+  if (e.target.closest('[data-open-settings]')) { openSettings(); return; }
+  const fill = e.target.closest('[data-fill]');
+  if (fill) { el.input.value = fill.dataset.fill; el.input.focus(); el.input.dispatchEvent(new Event('input')); }
+});
+
+/* settings dialog */
+function openSettings() {
+  applyConfigToForm();
+  if (typeof el.dialog.showModal === 'function') el.dialog.showModal();
+  else el.dialog.setAttribute('open', '');
+  setTimeout(() => $('#set-base').focus(), 60);
+}
+function closeSettings() { el.dialog.close ? el.dialog.close() : el.dialog.removeAttribute('open'); }
+$('#settings-btn').addEventListener('click', openSettings);
+$('#settings-btn-2').addEventListener('click', openSettings);
+$('#conn-btn').addEventListener('click', openSettings);
+$('#close-settings').addEventListener('click', closeSettings);
+$('#cancel-settings').addEventListener('click', closeSettings);
+el.dialog.addEventListener('click', (e) => { if (e.target === el.dialog) closeSettings(); });
+
+$('#toggle-key').addEventListener('click', () => {
+  const input = $('#set-key');
+  input.type = input.type === 'password' ? 'text' : 'password';
+});
+
+document.querySelectorAll('#presets .chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    $('#set-base').value = chip.dataset.url;
+    document.querySelectorAll('#presets .chip').forEach((c) => c.classList.toggle('on', c === chip));
+    $('#set-base').focus();
+  });
+});
+
+$('#set-temp').addEventListener('input', () => {
+  $('#temp-out').textContent = Number($('#set-temp').value).toFixed(2).replace('0', '');
+});
+
+$('#fetch-models').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true; btn.textContent = 'Loading…';
+  try {
+    const baseUrl = $('#set-base').value.trim();
+    const apiKey = $('#set-key').value.trim();
+    const data = await api('/api/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseUrl: baseUrl || undefined, apiKey: apiKey || undefined }),
+    });
+    if (data.ok) {
+      state.models = data.sample.length ? data.sample : state.models;
+      $('#model-list').innerHTML = data.sample.map((id) => '<option value="' + esc(id) + '"></option>').join('');
+      const result = $('#test-result');
+      result.className = 'test-result ok';
+      result.textContent = 'Terhubung · ' + data.modelCount + ' model tersedia (' + data.latencyMs + ' ms).';
+    } else {
+      const result = $('#test-result');
+      result.className = 'test-result err';
+      result.textContent = 'Gagal: ' + data.error;
+    }
+  } catch (error) {
+    const result = $('#test-result');
+    result.className = 'test-result err';
+    result.textContent = error.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Fetch';
+  }
+});
+
+$('#test-btn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true; btn.textContent = 'Testing…';
+  const result = $('#test-result');
+  try {
+    const baseUrl = $('#set-base').value.trim();
+    const apiKey = $('#set-key').value.trim();
+    const data = await api('/api/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseUrl: baseUrl || undefined, apiKey: apiKey || undefined }),
+    });
+    result.className = 'test-result ' + (data.ok ? 'ok' : 'err');
+    result.textContent = data.ok
+      ? 'OK · ' + data.modelCount + ' model · ' + data.latencyMs + ' ms'
+      : 'Gagal: ' + (data.error || 'unknown error');
+  } catch (error) {
+    result.className = 'test-result err';
+    result.textContent = error.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Test connection';
+  }
+});
+
+$('#copy-endpoint').addEventListener('click', () => copyText($('#endpoint-url').textContent));
+
+$('#clear-btn').addEventListener('click', async () => {
+  if (!confirm('Hapus konfigurasi upstream yang tersimpan?')) return;
+  try {
+    await api('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseUrl: '', apiKey: '', model: '', systemPrompt: '', temperature: 0.7, maxTokens: 0 }),
+    });
+    await refreshConfig();
+    updateStatus();
+    applyConfigToForm();
+    toast('Config direset');
+  } catch (error) { toast(error.message); }
+});
+
+$('#settings-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#save-settings');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  const patch = {
+    baseUrl: $('#set-base').value.trim(),
+    model: $('#set-model').value.trim(),
+    systemPrompt: $('#set-system').value,
+    temperature: Number($('#set-temp').value),
+    maxTokens: Number($('#set-maxtok').value) || 0,
+  };
+  const key = $('#set-key').value.trim();
+  if (key) patch.apiKey = key;
+  try {
+    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+    await refreshConfig();
+    await refreshModels();
+    updateStatus();
+    renderChat();
+    closeSettings();
+    toast('Tersimpan · ' + (state.cfg.model || 'tanpa model default'));
+  } catch (error) {
+    const result = $('#test-result');
+    result.className = 'test-result err';
+    result.textContent = error.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save';
+  }
+});
+
+el.model.addEventListener('change', async () => {
+  try {
+    await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: el.model.value }) });
+    state.cfg.model = el.model.value;
+    applyConfigToForm();
+    toast('Model: ' + el.model.value);
+  } catch (error) { toast(error.message); }
+});
+
+document.addEventListener('keydown', (e) => {
+  const meta = e.ctrlKey || e.metaKey;
+  if (meta && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!state.streaming) createThread(false); }
+  if (meta && e.key === ',') { e.preventDefault(); openSettings(); }
+  if (e.key === 'Escape' && el.dialog.open) closeSettings();
+  if (e.key === '/' && document.activeElement !== el.input && !el.dialog.open) { e.preventDefault(); el.input.focus(); }
+});
+
+/* ============================== boot ============================== */
+loadAll().then(() => {
+  setTimeout(() => el.input.focus(), 120);
+});
+</script>
+</body>
+</html>

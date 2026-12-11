@@ -1,0 +1,8 @@
+{
+  "baseUrl": "https://host-xrouter-anda.com/v1",
+  "apiKey": "",
+  "model": "gpt-4o-mini",
+  "systemPrompt": "",
+  "temperature": 0.7,
+  "maxTokens": 0
+}

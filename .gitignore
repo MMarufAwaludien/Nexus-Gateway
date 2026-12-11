@@ -1,0 +1,20 @@
+# Secrets — jangan pernah masuk repo
+config.json
+.env
+.env.*
+!.env.example
+
+# Artefak lokal / scratch
+body.json
+agent/episodes/
+.selftest-tmp/
+evals/reports/
+*.log
+*.bak-*
+public/*.bak-*
+
+# Dependensi & OS
+node_modules/
+Thumbs.db
+desktop.ini
+.DS_Store
